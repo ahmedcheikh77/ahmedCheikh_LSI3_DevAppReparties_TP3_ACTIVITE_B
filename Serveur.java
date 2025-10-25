@@ -1,0 +1,95 @@
+package tp3DAR.ACTIVITE_B;
+
+import java.io.*;
+import java.net.*;
+import java.util.concurrent.atomic.AtomicInteger;
+
+public class Serveur {
+
+    private static final int PORT = 1234;
+    private static AtomicInteger clientCounter = new AtomicInteger(0);
+
+    public static void main(String[] args) {
+        try {
+            // 🔹 Spécifie l'adresse IP locale du serveur
+            InetAddress ipLocale = InetAddress.getByName("192.168.1.15"); // écoute sur toutes les interfaces
+            // Si tu veux écouter seulement sur une IP précise :
+            // InetAddress ipLocale = InetAddress.getByName("192.168.1.100");
+
+            // 🔹 Crée l'adresse complète (IP + Port)
+            InetSocketAddress socketAddress = new InetSocketAddress(ipLocale, PORT);
+
+            // 🔹 Crée le ServerSocket et le lie à cette adresse
+            ServerSocket server = new ServerSocket();
+            server.bind(socketAddress);
+
+            System.out.println("Serveur multi-thread démarré sur " + socketAddress);
+            System.out.println("En attente de connexions clients...");
+
+            while (true) {
+                Socket s = server.accept();
+
+
+                ClientProcess client = new ClientProcess(s, clientCounter.incrementAndGet());
+                client.start();
+            }
+
+        } catch (IOException e) {
+            System.err.println("Erreur du serveur: " + e.getMessage());
+            e.printStackTrace();
+        }
+    }
+}
+
+
+class ClientProcess extends Thread {
+    private Socket socket;
+    private int clientNumber;
+
+    public ClientProcess(Socket s, int clientNumber) {
+        this.socket = s;
+        this.clientNumber = clientNumber;
+    }
+
+    @Override
+    public void run() {
+        try {
+            InetAddress clientAddress = socket.getInetAddress();
+            String clientIP = clientAddress.getHostAddress();
+
+            System.out.println("=== Nouveau client connecté ===");
+            System.out.println("Client n°" + clientNumber);
+            System.out.println("Adresse IP: " + clientIP);
+            System.out.println("Port: " + socket.getPort());
+            System.out.println("Adresse distante: " + socket.getRemoteSocketAddress());
+            System.out.println("================================");
+
+            PrintWriter out = new PrintWriter(socket.getOutputStream(), true);
+            BufferedReader in = new BufferedReader(new InputStreamReader(socket.getInputStream()));
+
+            out.println("Bienvenue! Vous êtes le client n°" + clientNumber);
+
+            String inputLine;
+            while ((inputLine = in.readLine()) != null) {
+                System.out.println("Client n°" + clientNumber + " > " + inputLine);
+
+                String response = "Serveur: Message '" + inputLine + "' reçu de client n°" + clientNumber;
+                out.println(response);
+
+                if (inputLine.equalsIgnoreCase("quit")) {
+                    out.println("Au revoir client n°" + clientNumber + "!");
+                    break;
+                }
+            }
+
+            in.close();
+            out.close();
+            socket.close();
+
+            System.out.println("Client n°" + clientNumber + " déconnecté.");
+
+        } catch (IOException e) {
+            System.err.println("Erreur avec le client n°" + clientNumber + ": " + e.getMessage());
+        }
+    }
+}
